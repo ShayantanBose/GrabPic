@@ -1,0 +1,23 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Go build artifacts
+/tmp/
+*.exe
+*.out
+*.test
+
+# Air live-reload output (writes binaries here by default)
+tmp/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,80 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: grabpic-postgres
+    environment:
+      POSTGRES_USER: grabpic
+      POSTGRES_PASSWORD: grabpic
+      POSTGRES_DB: grabpic
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grabpic -d grabpic"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grabpic-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: grabpic-backend-redis
+    command: redis-server --save 60 1 --loglevel warning
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grabpic-net
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: grabpic-backend-redisinsight
+    ports:
+      - "5540:5540"
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - grabpic-net
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    container_name: grabpic-api
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: grabpic
+      DB_PASSWORD: grabpic
+      DB_NAME: grabpic
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - grabpic-net
+
+networks:
+  grabpic-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  redisinsight_data:
