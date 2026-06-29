@@ -5,9 +5,13 @@
 
 # Go build artifacts
 /tmp/
+/api
 *.exe
 *.out
 *.test
+
+# Logs
+*.log
 
 # Air live-reload output (writes binaries here by default)
 tmp/
