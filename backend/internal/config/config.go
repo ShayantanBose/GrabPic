@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -19,6 +20,11 @@ type Config struct {
 	DBConnectionString string
 	RedisHost          string
 	RedisPort          string
+	FromEmail          string
+	AuthBaseURL        string
+	SessionCookie      string
+	SessionSecure      bool
+	ResendAPIKey       string
 }
 
 func getEnvDefault(key, fallback string) string {
@@ -44,6 +50,11 @@ func Load() (*Config, error) {
 		DBConnectionString: os.Getenv("DB_CONN_STRING"),
 		RedisHost:          os.Getenv("REDIS_HOST"),
 		RedisPort:          os.Getenv("REDIS_PORT"),
+		FromEmail:          os.Getenv("AUTH_MAIL_FROM"),
+		AuthBaseURL:        getEnvDefault("AUTH_ROOT_URL", "http://localhost:3000"),
+		SessionCookie:      getEnvDefault("AUTH_SESSION_NAME", "grabpic_session"),
+		SessionSecure:      strings.EqualFold(getEnvDefault("AUTH_SESSION_SECURE", "false"), "true"),
+		ResendAPIKey:       getEnvDefault("RESEND_API_KEY", os.Getenv("SMTP_PASSWORD")),
 	}
 	return cfg, nil
 }

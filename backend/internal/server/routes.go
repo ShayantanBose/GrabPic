@@ -1,11 +1,53 @@
 package server
 
-import "github.com/go-chi/chi/v5"
+import (
+	"fmt"
+	"log/slog"
+	"net/http"
+	"runtime/debug"
 
-func (s *Server) mountRoutes(r chi.Router) {
-	// Public Routes
-	r.Group(func(r chi.Router) {
-		r.Get("/health", s.handlers.Health)
-		r.Get("/ready", s.handlers.Ready)
-	})
+	"github.com/ShayantanBose/GrabPic/internal/handlers"
+	"github.com/ShayantanBose/GrabPic/internal/store"
+	"github.com/aarondl/authboss/v3"
+	"github.com/alexedwards/scs/v2"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
+
+func NewRouter(ab *authboss.Authboss, sessionManager *scs.SessionManager, h *handlers.Handler, logger *slog.Logger) http.Handler {
+	r := chi.NewRouter()
+
+	r.Use(middleware.RequestID)
+	r.Use(middleware.ClientIPFromHeader("X-Real-IP"))
+	r.Use(recoverer(logger))
+	r.Use(middleware.Compress(5))
+
+	r.Use(sessionManager.LoadAndSave)
+	r.Use(store.WithSessionContext)
+	r.Use(ab.LoadClientStateMiddleware)
+
+	r.Get("/health", h.Health)
+	r.Get("/ready", h.Ready)
+
+	r.Post("/register", h.Register)
+	r.Get("/verify", h.Verify)
+
+	r.Mount("/auth", http.StripPrefix("/auth", ab.Config.Core.Router))
+
+	return r
+}
+
+// recoverer logs panics through the app logger instead of chi's stderr printer.
+func recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if rv := recover(); rv != nil {
+					logger.Error("panic recovered", "path", r.URL.Path, "error", fmt.Sprintf("%v", rv), "stack", string(debug.Stack()))
+					http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
 }

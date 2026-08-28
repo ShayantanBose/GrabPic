@@ -1,0 +1,55 @@
+package models
+
+import "time"
+
+type User struct {
+	ID                 int64  `gorm:"primaryKey"`
+	Username           string `gorm:"uniqueIndex;not null"`
+	Email              string `gorm:"uniqueIndex;not null"`
+	Password           string `gorm:"not null"`
+	Verified           bool   `gorm:"default: false"`
+	ConfirmSelector    string `gorm:"index"`
+	ConfirmVerifier    string
+	ConfirmTokenExpiry *time.Time
+	CreatedAt          time.Time
+}
+
+func (u User) GetPID() string {
+	return u.Email
+}
+
+func (u *User) PutPID(pid string) {
+	u.Email = pid
+}
+
+func (u User) GetPassword() string {
+	return u.Password
+}
+
+func (u *User) PutPassword(password string) {
+	u.Password = password
+}
+
+func (u User) GetConfirmed() bool {
+	return u.Verified
+}
+
+func (u *User) PutConfirmed(verified bool) {
+	u.Verified = verified
+}
+
+func (u User) GetConfirmSelector() string {
+	return u.ConfirmSelector
+}
+
+func (u *User) PutConfirmSelector(confirmSelector string) {
+	u.ConfirmSelector = confirmSelector
+}
+
+func (u User) GetConfirmVerifier() string {
+	return u.ConfirmVerifier
+}
+
+func (u *User) PutConfirmVerifier(confirmVerifier string) {
+	u.ConfirmVerifier = confirmVerifier
+}
