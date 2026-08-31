@@ -41,7 +41,11 @@ func (w *EmailWorker) claim(ctx context.Context, key string) (bool, error) {
 		}
 		return false, err
 	}
-	return res == "OK", nil
+	if res != "OK" {
+		w.Logger.Warn("email worker: task skipped, idempotency claim already exists", "idempotency_key", key)
+		return false, nil
+	}
+	return true, nil
 }
 
 func (w *EmailWorker) release(ctx context.Context, key string) {
@@ -173,4 +177,10 @@ func NewMux(w *EmailWorker) *asynq.ServeMux {
 	mux.HandleFunc(JobSendConfirmEmail, w.HandleConfirmEmail)
 	mux.HandleFunc(JobSendNewDeviceAlert, w.HandleNewDeviceAlert)
 	return mux
+}
+
+func (w *EmailWorker) ErrorHandler() asynq.ErrorHandler {
+	return asynq.ErrorHandlerFunc(func(_ context.Context, t *asynq.Task, err error) {
+		w.Logger.Error("email worker: task failed", "task_type", t.Type(), "error", err)
+	})
 }

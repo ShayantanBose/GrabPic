@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strings"
 
@@ -54,7 +55,48 @@ func Load() (*Config, error) {
 		AuthBaseURL:        getEnvDefault("AUTH_ROOT_URL", "http://localhost:3000"),
 		SessionCookie:      getEnvDefault("AUTH_SESSION_NAME", "grabpic_session"),
 		SessionSecure:      strings.EqualFold(getEnvDefault("AUTH_SESSION_SECURE", "false"), "true"),
-		ResendAPIKey:       getEnvDefault("RESEND_API_KEY", os.Getenv("SMTP_PASSWORD")),
+		ResendAPIKey:       os.Getenv("RESEND_API_KEY"),
+	}
+	if err := cfg.validate(); err != nil {
+		return nil, err
 	}
 	return cfg, nil
+}
+
+func (c *Config) validate() error {
+	var missing []string
+
+	if c.DBConnectionString == "" {
+		for _, v := range []struct {
+			name, val string
+		}{
+			{"DB_HOST", c.DBHost},
+			{"DB_PORT", c.DBPort},
+			{"DB_USER", c.DBUser},
+			{"DB_PASSWORD", c.DBPassword},
+			{"DB_NAME", c.DBName},
+		} {
+			if v.val == "" {
+				missing = append(missing, v.name)
+			}
+		}
+	}
+
+	for _, v := range []struct {
+		name, val string
+	}{
+		{"REDIS_HOST", c.RedisHost},
+		{"REDIS_PORT", c.RedisPort},
+		{"RESEND_API_KEY", c.ResendAPIKey},
+		{"AUTH_MAIL_FROM", c.FromEmail},
+	} {
+		if v.val == "" {
+			missing = append(missing, v.name)
+		}
+	}
+
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required environment variables: %s", strings.Join(missing, ", "))
+	}
+	return nil
 }

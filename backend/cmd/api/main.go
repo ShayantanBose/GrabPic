@@ -105,7 +105,11 @@ func main() {
 	mux := worker.NewMux(emailWorker)
 	asynqServer := asynq.NewServer(
 		asynq.RedisClientOpt{Addr: redisAddr},
-		asynq.Config{Concurrency: 10, Logger: worker.NewAsynqLogger(logger)},
+		asynq.Config{
+			Concurrency:  10,
+			Logger:       worker.NewAsynqLogger(logger),
+			ErrorHandler: emailWorker.ErrorHandler(),
+		},
 	)
 
 	relayCtx, cancelRelay := context.WithCancel(context.Background())

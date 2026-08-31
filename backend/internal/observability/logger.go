@@ -18,6 +18,11 @@ func NewLogger(cfg *config.Config) (*slog.Logger, func() error, error) {
 		return slog.New(handler), func() error { return nil }, nil
 	}
 
+	if cfg.LogFile == "stdout" || cfg.LogFile == "-" {
+		handler := slog.NewJSONHandler(os.Stdout, opts)
+		return slog.New(handler), func() error { return nil }, nil
+	}
+
 	f, err := os.OpenFile(cfg.LogFile, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open log file: %w", err)

@@ -3,6 +3,7 @@ package relay
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -62,7 +63,18 @@ func (r *Relay) dispatchBatch(ctx context.Context) {
 			asynq.TaskID(job.IdempotencyKey),
 		)
 		if err != nil {
-			r.Logger.Warn("relay enqueue failed, will retry next tick", "job_id", job.ID, "error", err)
+			if errors.Is(err, asynq.ErrTaskIDConflict) {
+				r.Logger.Warn("relay: task already enqueued, marking dispatched", "job_id", job.ID, "error", err)
+				now := time.Now()
+				if err := r.DB.WithContext(ctx).Model(&job).Updates(map[string]interface{}{
+					"status":        "dispatched",
+					"dispatched_at": now,
+				}).Error; err != nil {
+					r.Logger.Error("relay: failed to mark job dispatched", "job_id", job.ID, "error", err)
+				}
+			} else {
+				r.Logger.Warn("relay enqueue failed, will retry next tick", "job_id", job.ID, "error", err)
+			}
 			continue
 		}
 
