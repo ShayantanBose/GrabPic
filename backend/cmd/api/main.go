@@ -116,7 +116,20 @@ func main() {
 	outboxRelay := &relay.Relay{DB: db, Client: asynqClient, Logger: logger}
 
 	// 9. HTTP server
-	h := handlers.New(logger, db, redisClient, userStorer)
+	var googleOAuth *handlers.GoogleOAuthConfig
+	if cfg.GoogleOAuthEnabled() {
+		googleOAuth = &handlers.GoogleOAuthConfig{
+			ClientID:     cfg.GoogleOAuthClientID,
+			ClientSecret: cfg.GoogleOAuthClientSecret,
+			// Must be registered verbatim in the Google Cloud Console.
+			RedirectURL: cfg.AuthBaseURL + "/auth/oauth2/callback/google",
+			SuccessURL:  cfg.OAuthSuccessURL,
+			FailureURL:  cfg.OAuthFailureURL,
+		}
+	} else {
+		logger.Info("google oauth disabled (set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET to enable)")
+	}
+	h := handlers.New(logger, db, redisClient, userStorer, sessionManager, googleOAuth)
 	router := server.NewRouter(ab, sessionManager, h, logger)
 	httpServer := &http.Server{
 		Addr:         ":" + cfg.ServerPort,

@@ -32,12 +32,14 @@ func NewRouter(ab *authboss.Authboss, sessionManager *scs.SessionManager, h *han
 	r.Post("/register", h.Register)
 	r.Get("/verify", h.Verify)
 
+	r.Get("/auth/oauth2/google", h.GoogleOAuthStart)
+	r.Get("/auth/oauth2/callback/google", h.GoogleOAuthCallback)
+
 	r.Mount("/auth", http.StripPrefix("/auth", ab.Config.Core.Router))
 
 	return r
 }
 
-// recoverer logs panics through the app logger instead of chi's stderr printer.
 func recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

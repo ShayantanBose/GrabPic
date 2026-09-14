@@ -7,10 +7,16 @@ CREATE TABLE IF NOT EXISTS users (
     confirm_selector      TEXT,
     confirm_verifier      TEXT,
     confirm_token_expiry  TIMESTAMPTZ,
+    oauth_provider        TEXT,
+    oauth_uid             TEXT,
+    oauth_access_token    TEXT,
+    oauth_expiry          TIMESTAMPTZ,
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_confirm_selector ON users (confirm_selector);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oauth_provider_uid ON users (oauth_provider, oauth_uid);
 
 CREATE TABLE IF NOT EXISTS outbox_jobs (
     id               BIGSERIAL PRIMARY KEY,

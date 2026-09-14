@@ -11,7 +11,13 @@ type User struct {
 	ConfirmSelector    string `gorm:"index"`
 	ConfirmVerifier    string
 	ConfirmTokenExpiry *time.Time
-	CreatedAt          time.Time
+
+	OAuthProvider    string     `gorm:"column:oauth_provider;uniqueIndex:idx_users_oauth_provider_uid"`
+	OAuthUID         string     `gorm:"column:oauth_uid;uniqueIndex:idx_users_oauth_provider_uid"`
+	OAuthAccessToken string     `gorm:"column:oauth_access_token"`
+	OAuthExpiry      *time.Time `gorm:"column:oauth_expiry"`
+
+	CreatedAt time.Time
 }
 
 func (u User) GetPID() string {
