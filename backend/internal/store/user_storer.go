@@ -294,7 +294,7 @@ func (s *CachedUserStorer) VerifyUser(ctx context.Context, selector, verifier st
 	return nil
 }
 
-func (s *CachedUserStorer) RecordLoginAndNotifyIfNewDevice(ctx context.Context, userID int64, email, fingerprint, ip string) error {
+func (s *CachedUserStorer) RecordLoginAndNotifyIfNewDevice(ctx context.Context, userID uuid.UUID, email, fingerprint, ip string) error {
 	return s.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var existing models.KnownDevice
 		err := tx.Where("user_id = ? AND fingerprint = ?", userID, fingerprint).First(&existing).Error

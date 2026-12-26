@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ShayantanBose/GrabPic/internal/mailer"
+	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 )
@@ -77,9 +78,9 @@ func (w *EmailWorker) HandleWelcomeEmail(ctx context.Context, t *asynq.Task) err
 	}
 
 	var jobData struct {
-		UserID   int64  `json:"user_id"`
-		Username string `json:"username"`
-		Email    string `json:"email"`
+		UserID   uuid.UUID `json:"user_id"`
+		Username string    `json:"username"`
+		Email    string    `json:"email"`
 	}
 	if err := json.Unmarshal(payload.JobData, &jobData); err != nil {
 		w.Logger.Error("email worker: failed to unmarshal job data", "task_type", t.Type(), "idempotency_key", payload.IdempotencyKey, "error", err)
@@ -151,9 +152,9 @@ func (w *EmailWorker) HandleNewDeviceAlert(ctx context.Context, t *asynq.Task) e
 	}
 
 	var jobData struct {
-		UserID int64  `json:"user_id"`
-		Email  string `json:"email"`
-		IP     string `json:"ip"`
+		UserID uuid.UUID `json:"user_id"`
+		Email  string    `json:"email"`
+		IP     string    `json:"ip"`
 	}
 	if err := json.Unmarshal(payload.JobData, &jobData); err != nil {
 		w.Logger.Error("email worker: failed to unmarshal job data", "task_type", t.Type(), "idempotency_key", payload.IdempotencyKey, "error", err)

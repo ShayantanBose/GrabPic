@@ -11,7 +11,6 @@ import (
 	"github.com/ShayantanBose/GrabPic/internal/config"
 	"github.com/ShayantanBose/GrabPic/internal/handlers"
 	"github.com/ShayantanBose/GrabPic/internal/mailer"
-	"github.com/ShayantanBose/GrabPic/internal/models"
 	"github.com/ShayantanBose/GrabPic/internal/observability"
 	"github.com/ShayantanBose/GrabPic/internal/relay"
 	"github.com/ShayantanBose/GrabPic/internal/server"
@@ -52,12 +51,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	// 4. Migrations (auto-migrate for simplicity; swap for golang-migrate/goose in production)
-	if err := db.AutoMigrate(&models.User{}, &models.OutboxJob{}, &models.KnownDevice{}, &models.LoginEvent{}); err != nil {
-		logger.Error("auto-migrate failed", "error", err)
-		os.Exit(1)
-	}
-
+	// 4. Migrations are managed via golang-migrate (make migrate-up).
 	// 5. Redis — two clients: go-redis for app-level caching/idempotency,
 	// a redigo pool inside NewSessionManager for SCS specifically.
 	redisClient, err := store.NewRedisClient(cfg.RedisHost, cfg.RedisPort)

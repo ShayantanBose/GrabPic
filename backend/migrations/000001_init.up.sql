@@ -1,5 +1,5 @@
 CREATE TABLE IF NOT EXISTS users (
-    id                    BIGSERIAL PRIMARY KEY,
+    id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     username              TEXT NOT NULL UNIQUE,
     email                 TEXT NOT NULL UNIQUE,
     password              TEXT NOT NULL,
@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS idx_outbox_job_type ON outbox_jobs (job_type);
 
 CREATE TABLE IF NOT EXISTS known_devices (
     id             BIGSERIAL PRIMARY KEY,
-    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id        UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     fingerprint    TEXT NOT NULL,
     first_seen_ip  TEXT,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -43,10 +43,14 @@ CREATE INDEX IF NOT EXISTS idx_known_devices_user_fp ON known_devices (user_id, 
 
 CREATE TABLE IF NOT EXISTS login_events (
     id           BIGSERIAL PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     fingerprint  TEXT,
     ip           TEXT,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE INDEX IF NOT EXISTS idx_login_events_user_id ON login_events (user_id);
+
+UPDATE outbox_jobs
+SET payload = jsonb_set(payload, '{user_id}', to_jsonb((payload->>'user_id')::text))
+WHERE status = 'pending' AND payload ? 'user_id';

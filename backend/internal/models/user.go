@@ -1,14 +1,18 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 type User struct {
-	ID                 int64  `gorm:"primaryKey"`
-	Username           string `gorm:"uniqueIndex;not null"`
-	Email              string `gorm:"uniqueIndex;not null"`
-	Password           string `gorm:"not null"`
-	Verified           bool   `gorm:"default: false"`
-	ConfirmSelector    string `gorm:"index"`
+	ID                 uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()"`
+	Username           string    `gorm:"uniqueIndex;not null"`
+	Email              string    `gorm:"uniqueIndex;not null"`
+	Password           string    `gorm:"not null"`
+	Verified           bool      `gorm:"default: false"`
+	ConfirmSelector    string    `gorm:"index"`
 	ConfirmVerifier    string
 	ConfirmTokenExpiry *time.Time
 

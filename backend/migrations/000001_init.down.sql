@@ -1,0 +1,4 @@
+DROP TABLE IF EXISTS login_events;
+DROP TABLE IF EXISTS known_devices;
+DROP TABLE IF EXISTS outbox_jobs;
+DROP TABLE IF EXISTS users;

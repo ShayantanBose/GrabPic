@@ -1,6 +1,11 @@
 COMPOSE := docker compose -f deploy/docker-compose.yml
 API_BIN := ./tmp/main
 WORKER_BIN := ./tmp/worker
+MIGRATE ?= migrate
+MIGRATIONS_DIR := migrations
+
+-include .env
+DB_CONN_STRING ?= postgres://grabpic:grabpic@localhost:5433/grabpic?sslmode=disable
 
 .PHONY: run dev build build-worker test lint \
         up down logs restart clean vendor \
@@ -53,12 +58,10 @@ restart:
 
 migrate-create:
 	@read -p "Migration name: " name; \
-	  timestamp=$$(date +%Y%m%d%H%M%S); \
-	  touch migrations/$${timestamp}_$${name}.up.sql migrations/$${timestamp}_$${name}.down.sql; \
-	  echo "Created migrations/$${timestamp}_$${name}.{up,down}.sql"
+	$(MIGRATE) create -ext sql -dir $(MIGRATIONS_DIR) -seq "$$name"
 
 migrate-up:
-	@echo "Run your migration tool here (e.g. goose, migrate)"
+	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_CONN_STRING)" up
 
 migrate-down:
-	@echo "Run your migration tool here (e.g. goose, migrate)"
+	$(MIGRATE) -path $(MIGRATIONS_DIR) -database "$(DB_CONN_STRING)" down 1
