@@ -15,6 +15,7 @@ import (
 	"github.com/ShayantanBose/GrabPic/internal/relay"
 	"github.com/ShayantanBose/GrabPic/internal/server"
 	"github.com/ShayantanBose/GrabPic/internal/store"
+	"github.com/ShayantanBose/GrabPic/internal/tasks"
 	"github.com/ShayantanBose/GrabPic/internal/worker"
 	"github.com/aarondl/authboss/v3"
 	"github.com/aarondl/authboss/v3/defaults"
@@ -92,19 +93,44 @@ func main() {
 	server.RegisterAuthEvents(ab, userStorer, logger)
 
 	// 8. AsynQ worker + outbox relay
-	asynqClient := asynq.NewClient(asynq.RedisClientOpt{Addr: redisAddr})
+	redisOpt := asynq.RedisClientOpt{Addr: redisAddr}
+	asynqClient := asynq.NewClient(redisOpt)
 	defer asynqClient.Close()
+
+	var photoHandler *handlers.PhotoHandler
+	if cfg.R2Enabled() {
+		r2Client, err := store.NewR2Client(cfg)
+		if err != nil {
+			logger.Error("failed to init r2 client", "error", err)
+			os.Exit(1)
+		}
+		photoHandler = handlers.NewPhotoHandler(db, r2Client, cfg.R2BucketName, asynqClient, logger)
+	} else {
+		logger.Info("r2 disabled (set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and R2_BUCKET_NAME to enable photo uploads)")
+	}
 
 	emailWorker := &worker.EmailWorker{Cache: redisClient, Mailer: resendMailer, Logger: logger}
 	mux := worker.NewMux(emailWorker)
+	mux.HandleFunc(tasks.TypePhotoSweep, tasks.HandlePhotoSweepTask(db, logger))
 	asynqServer := asynq.NewServer(
-		asynq.RedisClientOpt{Addr: redisAddr},
+		redisOpt,
 		asynq.Config{
 			Concurrency:  10,
 			Logger:       worker.NewAsynqLogger(logger),
 			ErrorHandler: emailWorker.ErrorHandler(),
 		},
 	)
+
+	scheduler := asynq.NewScheduler(redisOpt, &asynq.SchedulerOpts{Logger: worker.NewAsynqLogger(logger)})
+	sweepTask, err := tasks.NewPhotoSweepTask()
+	if err != nil {
+		logger.Error("build sweep task", "error", err)
+		os.Exit(1)
+	}
+	if _, err := scheduler.Register("@every 30m", sweepTask); err != nil {
+		logger.Error("register sweep task", "error", err)
+		os.Exit(1)
+	}
 
 	relayCtx, cancelRelay := context.WithCancel(context.Background())
 	outboxRelay := &relay.Relay{DB: db, Client: asynqClient, Logger: logger}
@@ -124,7 +150,7 @@ func main() {
 		logger.Info("google oauth disabled (set GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET to enable)")
 	}
 	h := handlers.New(logger, db, redisClient, userStorer, sessionManager, googleOAuth)
-	router := server.NewRouter(ab, sessionManager, h, logger)
+	router := server.NewRouter(ab, sessionManager, h, photoHandler, db, logger)
 	httpServer := &http.Server{
 		Addr:         ":" + cfg.ServerPort,
 		Handler:      router,
@@ -147,6 +173,11 @@ func main() {
 
 	go outboxRelay.Run(relayCtx)
 
+	if err := scheduler.Start(); err != nil {
+		logger.Error("failed to start scheduler", "error", err)
+		os.Exit(1)
+	}
+
 	workerErrCh := make(chan error, 1)
 	go func() {
 		workerErrCh <- asynqServer.Run(mux)
@@ -163,6 +194,7 @@ func main() {
 	}
 
 	cancelRelay() // stop the outbox polling loop
+	scheduler.Shutdown()
 
 	asynqServer.Shutdown() // waits for in-flight tasks up to its own internal timeout
 

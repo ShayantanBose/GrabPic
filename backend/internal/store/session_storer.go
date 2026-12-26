@@ -9,20 +9,8 @@ import (
 	"github.com/alexedwards/scs/v2"
 )
 
-type ctxResponseWriter struct {
-	http.ResponseWriter
-	ctx context.Context
-}
-
-func (w *ctxResponseWriter) UnderlyingResponseWriter() http.ResponseWriter {
-	return w.ResponseWriter
-}
-
-func WithSessionContext(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		wrapped := &ctxResponseWriter{ResponseWriter: w, ctx: r.Context()}
-		next.ServeHTTP(wrapped, r)
-	})
+type contextCarrier interface {
+	RequestContext() context.Context
 }
 
 type sessionClientState struct {
@@ -71,8 +59,8 @@ func (s *SCSSessionStorer) WriteState(w http.ResponseWriter, cs authboss.ClientS
 
 func ctxFromWriter(w http.ResponseWriter) (context.Context, error) {
 	for {
-		if cw, ok := w.(*ctxResponseWriter); ok {
-			return cw.ctx, nil
+		if cc, ok := w.(contextCarrier); ok {
+			return cc.RequestContext(), nil
 		}
 		if u, ok := w.(authboss.UnderlyingResponseWriter); ok {
 			w = u.UnderlyingResponseWriter()
